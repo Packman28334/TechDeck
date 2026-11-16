@@ -134,7 +134,11 @@ class Show:
         else:
             self.staged_cue = self.current_cue + 1
         if self.staged_cue > len(self.cue_list)-1:
-            self.staged_cue = 0
+            if len(self.cue_list) == 0:
+                self.staged_cue = -1
+                return
+            else:
+                self.staged_cue = 0
         for callback in self.cue_change_callbacks:
             callback()
         return self.staged_cue

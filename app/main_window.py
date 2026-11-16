@@ -3,7 +3,7 @@ from pathlib import Path
 from copy import copy
 
 from PySide6.QtWidgets import QMainWindow, QMenuBar, QMenu, QTableView, QHeaderView, QFileDialog
-from PySide6.QtCore import Qt, QAbstractTableModel, Slot, QItemSelection, QModelIndex, QObject, QEvent
+from PySide6.QtCore import Qt, QAbstractTableModel, Slot, QModelIndex, QObject, QEvent, QPoint
 from PySide6.QtGui import QIcon, QAction, QColor
 
 from typing import Callable
@@ -42,7 +42,7 @@ class CueTableModel(QAbstractTableModel):
     def callback(self):
         current_cue_uuids: list[str] = [cue.uuid for cue in self.cue_list]
         new_cue_uuids: list[str] = [cue.uuid for cue in self.show.cue_list]
-        for idx, cue in enumerate(self.cue_list): # remove old cues
+        for idx, cue in reversed(list(enumerate(self.cue_list))): # remove old cues
             if cue.uuid not in new_cue_uuids:
                 self.beginRemoveRows(QModelIndex(), idx, idx)
                 self.cue_list.remove(cue)
@@ -52,15 +52,20 @@ class CueTableModel(QAbstractTableModel):
                 self.beginInsertRows(QModelIndex(), idx, idx)
                 self.cue_list.insert(idx, cue)
                 self.endInsertRows()
-        for idx, cue in enumerate(self.cue_list): # move cues
-            if idx != new_cue_uuids.index(cue.uuid):
-                self.beginMoveRows(QModelIndex(), idx, idx, QModelIndex(), new_cue_uuids.index(cue.uuid)+1)
-                self.cue_list.remove(cue)
-                self.cue_list.insert(new_cue_uuids.index(cue.uuid), cue)
+        for cue_uuid in new_cue_uuids: # move cues
+            old_idx: int = self.cue_list.index([cue for cue in self.cue_list if cue.uuid == cue_uuid][0])
+            new_idx: int = new_cue_uuids.index(cue_uuid)
+            if old_idx != new_idx:
+                self.beginMoveRows(QModelIndex(), old_idx, old_idx, QModelIndex(), new_idx+1 if new_idx>old_idx else new_idx)
+                self.cue_list.insert(new_idx, self.cue_list.pop(old_idx))
                 self.endMoveRows()
         # update content
         self.cue_list = copy(self.show.cue_list.cues)
-        self.dataChanged.emit(self.index(0, 0), self.index(len(self.cue_list)-1, 3))
+        if len(self.cue_list) > 0: # fix warning when cue list is empty
+            self.dataChanged.emit(self.index(0, 0), self.index(len(self.cue_list)-1, 3))
+        for index in self.window.table_view.selectionModel().selection().indexes(): # remove selection if the one of the selected cues is staged or active
+            if index.row() == self.show.staged_cue or index.row() == self.show.current_cue:
+                self.window.table_view.selectionModel().clearSelection()
         self.window.update_title()
 
     def rowCount(self, /, parent = ...):
@@ -125,7 +130,7 @@ class MainWindow:
         self.widget.close()
 
     def setup_menu(self):
-        for name in ["File", "Show", "Cue", "Window"]:
+        for name in ["File", "Show", "Cue", "Network", "Window"]:
             menu: QMenu = self.widget.findChild(QMenuBar, "menuBar").addMenu(name)
             actions: list[str] = []
             match name:
@@ -135,6 +140,8 @@ class MainWindow:
                     actions: list[str] = ["actionStageNextCue", "actionStagePreviousCue", "actionExecuteStagedCue", "", "actionAddCue"]
                 case "Cue":
                     actions: list[str] = ["actionStageCue", "", "actionEditCue", "actionDeleteCue", "actionMoveUp", "actionMoveDown"]
+                case "Network":
+                    pass
                 case "Window":
                     pass
             for action in actions:
@@ -156,7 +163,9 @@ class MainWindow:
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
 
-        self.table_view.selectionModel().selectionChanged.connect(self.table_selection_changed)
+        self.table_view.doubleClicked.connect(self.table_double_click)
+        self.table_view.customContextMenuRequested.connect(self.table_context_menu)
+        self.table_view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
 
     def update_title(self):
         if self.show.file_path:
@@ -164,9 +173,28 @@ class MainWindow:
         else:
             self.widget.setWindowTitle("Tech Deck 2")
 
-    @Slot(QItemSelection, QItemSelection)
-    def table_selection_changed(self, selected: QItemSelection, deselected: QItemSelection):
-        pass
+    @Slot()
+    def table_double_click(self):
+        if self.table_view.selectionModel().selection().indexes():
+            row: int = self.table_view.selectionModel().selection().indexes()[0].row()
+            if self.show.staged_cue == row:
+                self.show.execute_staged_cue()
+            else:
+                self.show.stage_cue(row)
+
+    @Slot(QPoint)
+    def table_context_menu(self, point: QPoint):
+        menu: QMenu = QMenu()
+        if self.table_view.selectionModel().selection().indexes():
+            if len(self.table_view.selectionModel().selection().indexes()) > 4: # 4 selections = 1 row because 4 columns
+                actions: list[str] = ["actionMoveUp", "actionMoveDown", "actionDeleteCue"]
+            else:
+                actions: list[str] = ["actionEditCue", "actionStageCue", "actionMoveUp", "actionMoveDown", "actionDeleteCue"]
+        else:
+            actions: list[str] = ["actionAddCue", "actionStageNextCue", "actionStagePreviousCue", "actionExecuteStagedCue"]
+        for action in actions:
+            menu.addAction(self.widget.findChild(QAction, action))
+        menu.exec(self.table_view.mapToGlobal(point))
 
     # TODO: make these do P2P properly
 
@@ -205,12 +233,20 @@ class MainWindow:
     @Slot()
     def action_move_up(self):
         if self.table_view.selectionModel().selection().indexes():
-            self.show.cue_list.move_up(self.table_view.selectionModel().selection().indexes()[0].row(), 1)
+            to_move: list[int] = []
+            for index in self.table_view.selectionModel().selection().indexes():
+                if index.column() == 0: # only move a row once
+                    to_move.append(index.row())
+            self.show.cue_list.move_multiple_up(to_move, 1)
 
     @Slot()
     def action_move_down(self):
         if self.table_view.selectionModel().selection().indexes():
-            self.show.cue_list.move_down(self.table_view.selectionModel().selection().indexes()[0].row(), 1)
+            to_move: list[int] = []
+            for index in self.table_view.selectionModel().selection().indexes():
+                if index.column() == 0:  # only move a row once
+                    to_move.append(index.row())
+            self.show.cue_list.move_multiple_down(to_move, 1)
 
     @Slot()
     def action_edit_cue(self):
@@ -221,11 +257,15 @@ class MainWindow:
     @Slot()
     def action_delete_cue(self):
         if self.table_view.selectionModel().selection().indexes():
-            self.show.cue_list.pop(self.table_view.selectionModel().selection().indexes()[0].row())
+            for index in reversed(self.table_view.selectionModel().selection().indexes()):
+                if index.column() == 0: # only remove a cue once
+                    self.show.cue_list.pop(index.row(), _suppress_change=True)
+        self.show.cue_list._cues_changed()
 
     @Slot()
     def action_stage_cue(self):
-        self.show.stage_cue(self.table_view.selectionModel().selection().indexes()[0].row())
+        if self.table_view.selectionModel().selection().indexes():
+            self.show.stage_cue(self.table_view.selectionModel().selection().indexes()[0].row())
 
     @Slot()
     def action_stage_next_cue(self):

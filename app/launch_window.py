@@ -1,9 +1,11 @@
 
-from PySide6.QtWidgets import QMainWindow, QLabel, QPushButton
+from PySide6.QtWidgets import QMainWindow, QLabel
 from PySide6.QtCore import Slot
 from PySide6.QtGui import QIcon, QAction, QPixmap
 
 from typing import Callable
+from pathlib import Path
+from random import choice
 
 from . import tools
 
@@ -21,8 +23,16 @@ class LaunchWindow:
         self.widget.setWindowIcon(QIcon("app/resources/icon.png"))
 
         self.widget.findChild(QLabel, "logoLabel").setPixmap(QPixmap("app/resources/logo.png"))
+        self.widget.findChild(QLabel, "taglineLabel").setText(f'"{self.get_tagline()}"')
 
         self.setup_actions()
+
+    def get_tagline(self) -> str:
+        taglines: list[str] = Path("taglines.txt").read_text().split("\n")
+        tagline: str = choice(taglines)
+        while tagline.startswith("//") or not tagline.strip(): # ignore comments and empty lines
+            tagline = choice(taglines)
+        return tagline.split("//")[0].strip() # remove comments
 
     def show_window(self):
         self.widget.show()
