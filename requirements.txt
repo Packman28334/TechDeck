@@ -5,7 +5,6 @@ python-multipart
 typing_inspect
 pygame-ce
 zeroconf
-python-socketio[client]
 requests
-websocket-client
 PySide6
+openpyxl

@@ -296,6 +296,20 @@
     <enum>QAction::MenuRole::NoRole</enum>
    </property>
   </action>
+  <action name="actionOpenSceneryView">
+   <property name="icon">
+    <iconset theme="folder-image-symbolic"/>
+   </property>
+   <property name="text">
+    <string>Open Scenery View</string>
+   </property>
+   <property name="toolTip">
+    <string>Opens the scenery view</string>
+   </property>
+   <property name="menuRole">
+    <enum>QAction::MenuRole::NoRole</enum>
+   </property>
+  </action>
  </widget>
  <resources/>
  <connections/>

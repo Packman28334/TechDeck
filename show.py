@@ -131,6 +131,8 @@ class Show:
     def stage_next_cue(self) -> int:
         if self.staged_cue >= 0:
             self.staged_cue += 1
+            if self.staged_cue == self.current_cue:
+                self.staged_cue += 1 # move once more
         else:
             self.staged_cue = self.current_cue + 1
         if self.staged_cue > len(self.cue_list)-1:
@@ -146,6 +148,8 @@ class Show:
     def stage_previous_cue(self) -> int:
         if self.staged_cue >= 0:
             self.staged_cue -= 1
+            if self.staged_cue == self.current_cue:
+                self.staged_cue -= 1 # move once more
         else:
             self.staged_cue = self.current_cue - 1
         if self.staged_cue < 0:
@@ -155,7 +159,7 @@ class Show:
         return self.staged_cue
 
     def stage_cue(self, index: int) -> int:
-        if index > len(self.cue_list)-1 or index < 0:
+        if index > len(self.cue_list)-1 or index < 0 or index == self.staged_cue:
             return self.staged_cue
         self.staged_cue = index
         for callback in self.cue_change_callbacks:
@@ -165,6 +169,8 @@ class Show:
     def execute_staged_cue(self):
         if self.staged_cue < 0:
             self.stage_next_cue()
+            return
+        if self.staged_cue == self.current_cue:
             return
         self.current_cue = self.staged_cue
         self.staged_cue = -1

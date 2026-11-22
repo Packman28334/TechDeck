@@ -1,5 +1,6 @@
 
 from uuid import uuid4
+from openpyxl.cell import Cell
 
 from config import DEBUG_MODE
 
@@ -43,50 +44,58 @@ class Cue:
         return out
 
     @classmethod
-    def parse_from_spreadsheet(cls, row: list[str]):
-        cue = cls(row[3], [], index=float(row[0]), notes=row[8])
+    def parse_from_spreadsheet(cls, row: tuple[Cell]):
+        cue = cls(row[3].value, [], index=row[0].value, notes=row[8].value if row[8].value else "")
 
-        if not row[7].startswith("#CONT'D"): # if we don't explicity want to continue an audio file,
+        if row[7].value and not row[7].value.startswith("#CONT'D"): # if we don't explicity want to continue an audio file,
             cue.commands.append({"subsystem": "audio", "action": "stop", "fade_out": "1250"}) # we stop it.
         # the fade out takes 1.25s and is blocking, so we want to make sure we don't put it between stage lights and the backdrop, for example.
         # therefore we do it right now before anything else.
 
-        enable_channels: list[str] = []
-        for term in row[4].strip().split():
-            if not term.startswith("-"):
-                enable_channels.append(term)
-        if enable_channels:
-            cue.commands.append({"subsystem": "mixer", "action": "enable_channels", "channels": " ".join(enable_channels)})
+        if isinstance(row[4].value, str):
+            enable_channels: list[str] = []
+            for term in row[4].value.strip().split():
+                if not term.startswith("-"):
+                    enable_channels.append(term)
+            if enable_channels:
+                cue.commands.append({"subsystem": "mixer", "action": "enable_channels", "channels": " ".join(enable_channels)})
 
-        disable_channels: list[str] = []
-        for term in row[4].strip().split():
-            if term.startswith("-"):
-                disable_channels.append(term.removeprefix("-"))
-        if disable_channels:
-            cue.commands.append({"subsystem": "mixer", "action": "disable_channels", "channels": " ".join(disable_channels)})
+            disable_channels: list[str] = []
+            for term in row[4].value.strip().split():
+                if term.startswith("-"):
+                    disable_channels.append(term.removeprefix("-"))
+            if disable_channels:
+                cue.commands.append({"subsystem": "mixer", "action": "disable_channels", "channels": " ".join(disable_channels)})
 
-        if row[5].strip().startswith("PB#"):
-            cue.commands.append({"subsystem": "lights", "action": "switch_playback", "playback": row[5].strip().split()[0].removeprefix("PB#")})
-        elif row[5].strip().startswith("#BO"):
-            cue.commands.append({"subsystem": "lights", "action": "jump_to_cue", "cue": "0.1"})
-        elif row[5].strip().startswith("#"):
-            cue.commands.append({"subsystem": "lights", "action": "jump_to_cue", "cue": row[5].strip().split()[0].removeprefix("#")})
+        if isinstance(row[5].value, str):
+            if row[5].value.strip().startswith("PB#"):
+                if "-" in row[5].value.strip().split()[0]:
+                    cue.commands.append({"subsystem": "lights", "action": "switch_playback", "playback": row[5].value.strip().split()[0].removeprefix("PB#").split("-")[0]})
+                    cue.commands.append({"subsystem": "lights", "action": "jump_to_cue", "cue": row[5].value.strip().split()[0].split("-")[1]})
+                else:
+                    cue.commands.append({"subsystem": "lights", "action": "switch_playback", "playback": row[5].value.strip().split()[0].removeprefix("PB#")})
+            elif row[5].value.strip().startswith("#BO"):
+                cue.commands.append({"subsystem": "lights", "action": "jump_to_cue", "cue": "0.1"})
+            elif row[5].value.strip().startswith("#"):
+                cue.commands.append({"subsystem": "lights", "action": "jump_to_cue", "cue": row[5].value.strip().split()[0].removeprefix("#")})
 
-        if row[6].startswith("#BO"):
-            cue.commands.append({"subsystem": "scenery", "action": "enter_scenery_blackout"})
-        elif row[6].startswith("V#"):
-            cue.commands.append({"subsystem": "scenery", "action": "change_backdrop_to_video", "index": row[6].strip().split()[0].removeprefix("V#")})
-        elif row[6].startswith("#"):
-            cue.commands.append({"subsystem": "scenery", "action": "change_backdrop_to_image", "index": row[6].strip().split()[0].removeprefix("#")})
+        if isinstance(row[6].value, str):
+            if row[6].value.startswith("#BO"):
+                cue.commands.append({"subsystem": "scenery", "action": "enter_scenery_blackout"})
+            elif row[6].value.startswith("V#"):
+                cue.commands.append({"subsystem": "scenery", "action": "change_backdrop_to_video", "index": row[6].value.strip().split()[0].removeprefix("V#")})
+            elif row[6].value.startswith("#"):
+                cue.commands.append({"subsystem": "scenery", "action": "change_backdrop_to_image", "index": row[6].value.strip().split()[0].removeprefix("#")})
 
-        if not row[7].startswith("#CONT'D"): # if we're not continuing a previous sound,
-            if row[7].startswith("#"): # if we're requesting another sound,
-                cue.commands.append({"subsystem": "audio", "action": "play", "index": row[7].strip().split()[0].removeprefix("#")}) # we play it.
-            if row[7].startswith("L#"): # if we're requesting another sound but looping this time,
-                cue.commands.append({"subsystem": "audio", "action": "play", "index": row[7].strip().split()[0].removeprefix("L#"), "loops": -1}) # we play it (but looping).
+        if isinstance(row[7].value, str):
+            if not row[7].value.startswith("#CONT'D"): # if we're not continuing a previous sound,
+                if row[7].value.startswith("#"): # if we're requesting another sound,
+                    cue.commands.append({"subsystem": "audio", "action": "play", "index": row[7].value.strip().split()[0].removeprefix("#")}) # we play it.
+                if row[7].value.startswith("L#"): # if we're requesting another sound but looping this time,
+                    cue.commands.append({"subsystem": "audio", "action": "play", "index": row[7].value.strip().split()[0].removeprefix("L#"), "loops": -1}) # we play it (but looping).
 
-            if (row[7].startswith("#") or row[8].startswith("L#")) and row[7].split()[1] == "#<":
-                cue.commands[-1]["fade_in"] = "500"
+                if (row[7].value.startswith("#") or row[7].value.startswith("L#")) and row[7].value.split()[1] == "#<":
+                    cue.commands[-1]["fade_in"] = "500"
 
         for command in cue.commands: # add UUIDs for frontend manipulation
             command["id"] = str(uuid4())

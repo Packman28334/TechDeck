@@ -9,6 +9,7 @@ from PySide6.QtGui import QIcon, QAction, QColor
 from typing import Callable
 
 from .cue_dialog import CueDialog
+from .scenery_window import SceneryWindow
 from . import tools
 
 from typing import TYPE_CHECKING
@@ -94,10 +95,10 @@ class CueTableModel(QAbstractTableModel):
                     case 3:
                         return str(self.cue_list[index.row()].notes)
             case Qt.ItemDataRole.BackgroundRole:
-                if index.row() == self.show.staged_cue:
-                    return QColor("#1800a8")
                 if index.row() == self.show.current_cue:
                     return QColor("green")
+                if index.row() == self.show.staged_cue:
+                    return QColor("#1800a8")
         return None
 
     def headerData(self, section, orientation, /, role = ...):
@@ -143,7 +144,7 @@ class MainWindow:
                 case "Network":
                     pass
                 case "Window":
-                    pass
+                    actions: list[str] = ["actionOpenSceneryView"]
             for action in actions:
                 if action:
                     menu.addAction(self.widget.findChild(QAction, action))
@@ -279,6 +280,11 @@ class MainWindow:
     def action_execute_staged_cue(self):
         self.show.execute_staged_cue()
 
+    @Slot()
+    def action_open_scenery_view(self):
+        self._scenery_view: SceneryWindow = SceneryWindow(self.controller)
+        self._scenery_view.show_window()
+
     def setup_actions(self):
         ACTION_MAPPING: dict[str, Callable] = {
             "actionSave": self.action_save,
@@ -293,7 +299,8 @@ class MainWindow:
             "actionStageCue": self.action_stage_cue,
             "actionStageNextCue": self.action_stage_next_cue,
             "actionStagePreviousCue": self.action_stage_previous_cue,
-            "actionExecuteStagedCue": self.action_execute_staged_cue
+            "actionExecuteStagedCue": self.action_execute_staged_cue,
+            "actionOpenSceneryView": self.action_open_scenery_view
         }
         for action_name, action_callable in ACTION_MAPPING.items():
             self.widget.findChild(QAction, action_name).triggered.connect(action_callable)

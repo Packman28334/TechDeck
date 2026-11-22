@@ -2,6 +2,8 @@
 import copy
 from typing import Callable, TYPE_CHECKING
 
+from openpyxl import Workbook, load_workbook
+
 from cue import Cue
 
 if TYPE_CHECKING:
@@ -158,15 +160,13 @@ class CueList:
             self.move_down(position, amount, _suppress_change=True)
         self._cues_changed()
     
-    def import_cue_sheet(self, cue_sheet_contents: str):
+    def import_cue_sheet(self, path: str):
         self.cues = []
-        cells = cue_sheet_contents.replace("\r\n", "\t").split("\t")
-        if len(cells) % 9:
-            print("ERROR: Malformed cue sheet. Import cannot continue.")
-            return
-        rows: list[list[str]] = [cells[idx:idx+9] for idx in range(9, len(cells), 9)]
-        for row in rows:
-            if not row[3]: # if there's no description, skip
+        workbook: Workbook = load_workbook(path)
+        for row in workbook.active.rows:
+            if row[0].value == "Cue #": # skip the first row
+                continue
+            if not row[3].value: # if there's no description, skip
                 continue
             self.cues.append(Cue.parse_from_spreadsheet(row))
         self._cues_changed()
