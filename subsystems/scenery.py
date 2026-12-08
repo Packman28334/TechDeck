@@ -1,6 +1,6 @@
 
 import os
-from typing import TYPE_CHECKING
+from typing import Callable, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from ..p2p_networking import P2PNetworkManager
@@ -14,6 +14,7 @@ class ScenerySubsystem:
         self.media_filename: str = ""
         self.is_video: bool = False
         self.scenery_blackout: bool = False
+        self.callbacks: list[Callable] = []
 
     def get_configuration(self) -> dict:
         return {}
@@ -42,6 +43,7 @@ class ScenerySubsystem:
                         return backdrop
             except ValueError:
                 pass
+        print(f"[ERROR] Failed to find backdrop with index {index}")
         return ""
 
     def find_backdrop_from_command(self, command: dict) -> str:
@@ -51,8 +53,11 @@ class ScenerySubsystem:
             return self.find_filename_by_index(int(command["index"]))
 
     def broadcast_new_backdrop(self):
-        self.p2p_network_manager.broadcast_to_servers("backdrop_changed", {"filename": self.media_filename, "is-video": self.is_video, "blackout": self.scenery_blackout})
-        self.p2p_network_manager.broadcast_to_client("backdrop_changed", {"filename": self.media_filename, "is-video": self.is_video, "blackout": self.scenery_blackout})
+        for callback in self.callbacks:
+            try:
+                callback()
+            except:
+                pass
 
     def run_command(self, command: dict):
         match command["action"]:

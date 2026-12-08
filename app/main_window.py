@@ -282,7 +282,7 @@ class MainWindow:
 
     @Slot()
     def action_open_scenery_view(self):
-        self._scenery_view: SceneryWindow = SceneryWindow(self.controller)
+        self._scenery_view: SceneryWindow = SceneryWindow(self.controller, self.show)
         self._scenery_view.show_window()
 
     def setup_actions(self):
