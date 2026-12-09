@@ -138,7 +138,7 @@ class MainWindow:
                 case "File":
                     actions: list[str] = ["actionNew", "", "actionOpen", "", "actionSave", "actionSaveAs"]
                 case "Show":
-                    actions: list[str] = ["actionStageNextCue", "actionStagePreviousCue", "actionExecuteStagedCue", "", "actionAddCue"]
+                    actions: list[str] = ["actionStageNextCue", "actionStagePreviousCue", "actionExecuteStagedCue", "", "actionAddCue", "actionImportCueSheet"]
                 case "Cue":
                     actions: list[str] = ["actionStageCue", "", "actionEditCue", "actionDeleteCue", "actionMoveUp", "actionMoveDown"]
                 case "Network":
@@ -172,7 +172,7 @@ class MainWindow:
         if self.show.file_path:
             self.widget.setWindowTitle(f"{Path(self.show.file_path).name}{'*' if self.show.cue_list.unsaved else ''} | Tech Deck 2")
         else:
-            self.widget.setWindowTitle("Tech Deck 2")
+            self.widget.setWindowTitle("Untitled* | Tech Deck 2")
 
     @Slot()
     def table_double_click(self):
@@ -285,6 +285,11 @@ class MainWindow:
         self._scenery_view: SceneryWindow = SceneryWindow(self.controller, self.show)
         self._scenery_view.show_window()
 
+    @Slot()
+    def action_import_cue_sheet(self):
+        sheet_path: str = QFileDialog.getOpenFileName(caption="Select cue sheet", dir="~", filter="Excel spreadsheets (*.xlsx)")[0]
+        self.show.cue_list.import_cue_sheet(sheet_path)
+
     def setup_actions(self):
         ACTION_MAPPING: dict[str, Callable] = {
             "actionSave": self.action_save,
@@ -300,7 +305,8 @@ class MainWindow:
             "actionStageNextCue": self.action_stage_next_cue,
             "actionStagePreviousCue": self.action_stage_previous_cue,
             "actionExecuteStagedCue": self.action_execute_staged_cue,
-            "actionOpenSceneryView": self.action_open_scenery_view
+            "actionOpenSceneryView": self.action_open_scenery_view,
+            "actionImportCueSheet": self.action_import_cue_sheet
         }
         for action_name, action_callable in ACTION_MAPPING.items():
             self.widget.findChild(QAction, action_name).triggered.connect(action_callable)

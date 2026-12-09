@@ -47,7 +47,7 @@ class Cue:
     def parse_from_spreadsheet(cls, row: tuple[Cell]):
         cue = cls(row[3].value, [], index=row[0].value, notes=row[8].value if row[8].value else "")
 
-        if row[7].value and not row[7].value.startswith("#CONT'D"): # if we don't explicity want to continue an audio file,
+        if (row[7].value and not row[7].value.startswith("#CONT'D")) or (not row[7].value): # if we don't explicity want to continue an audio file,
             cue.commands.append({"subsystem": "audio", "action": "stop", "fade_out": "1250"}) # we stop it.
         # the fade out takes 1.25s and is blocking, so we want to make sure we don't put it between stage lights and the backdrop, for example.
         # therefore we do it right now before anything else.

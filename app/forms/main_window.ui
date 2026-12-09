@@ -56,16 +56,7 @@
    <addaction name="actionDeleteCue"/>
    <addaction name="actionEditCue"/>
   </widget>
-  <widget class="QMenuBar" name="menuBar">
-   <property name="geometry">
-    <rect>
-     <x>0</x>
-     <y>0</y>
-     <width>1000</width>
-     <height>30</height>
-    </rect>
-   </property>
-  </widget>
+  <widget class="QMenuBar" name="menuBar"/>
   <action name="actionAddCue">
    <property name="icon">
     <iconset theme="list-add"/>
@@ -305,6 +296,23 @@
    </property>
    <property name="toolTip">
     <string>Opens the scenery view</string>
+   </property>
+   <property name="menuRole">
+    <enum>QAction::MenuRole::NoRole</enum>
+   </property>
+  </action>
+  <action name="actionImportCueSheet">
+   <property name="icon">
+    <iconset theme="document-import"/>
+   </property>
+   <property name="text">
+    <string>Import Cue Sheet...</string>
+   </property>
+   <property name="toolTip">
+    <string>Import a cue sheet from a spreadsheet</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+Shift+I</string>
    </property>
    <property name="menuRole">
     <enum>QAction::MenuRole::NoRole</enum>
