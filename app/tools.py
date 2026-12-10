@@ -1,9 +1,12 @@
 
 import sys
 
-from PySide6.QtCore import QFile, QIODevice
+from PySide6.QtCore import QObject, QFile, QIODevice, QEvent
 from PySide6.QtUiTools import QUiLoader
 from PySide6.QtWidgets import QWidget, QApplication
+from shiboken6 import isValid
+
+from typing import Callable
 
 app: QApplication | None = None
 
@@ -27,3 +30,22 @@ def run_app():
     global app
     if app:
         sys.exit(app.exec())
+
+class CloseEventFilter(QObject):
+    def __init__(self, callback: Callable, parent: QObject | None = None):
+        super().__init__(parent=parent)
+        self.callback: Callable = callback
+
+    def eventFilter(self, watched: QObject, event: QEvent):
+        if not isValid(watched):
+            return True
+        
+        if event.type() == QEvent.Type.Close:
+            if self.callback():
+                event.ignore()
+                return True
+            else:
+                event.accept()
+                return False
+            
+        return super().eventFilter(watched, event)

@@ -2,7 +2,7 @@
 from pathlib import Path
 from copy import copy
 
-from PySide6.QtWidgets import QMainWindow, QMenuBar, QMenu, QTableView, QHeaderView, QFileDialog
+from PySide6.QtWidgets import QMainWindow, QMenuBar, QMenu, QTableView, QHeaderView, QFileDialog, QMessageBox
 from PySide6.QtCore import Qt, QAbstractTableModel, Slot, QModelIndex, QObject, QEvent, QPoint
 from PySide6.QtGui import QIcon, QAction, QColor
 
@@ -21,8 +21,8 @@ if TYPE_CHECKING:
 show: Show | None = None
 
 class TableEventFilter(QObject):
-    def __init__(self):
-        super().__init__()
+    def __init__(self, parent: QObject | None = None):
+        super().__init__(parent=parent)
 
     def eventFilter(self, watched, event: QEvent):
         if event.type() == QEvent.Type.KeyPress:
@@ -117,18 +117,65 @@ class MainWindow:
         self.widget.setWindowIcon(QIcon("app/resources/icon.png"))
 
         self.table_view: QTableView = self.widget.findChild(QTableView, "cueTableView")
-        self.table_event_filter: TableEventFilter = TableEventFilter()
+        self.table_event_filter: TableEventFilter = TableEventFilter(parent=self.table_view)
         self.table_model: CueTableModel = CueTableModel(self, self.show)
 
         self.setup_menu()
         self.setup_table()
         self.setup_actions()
 
+        self.close_event_filter: tools.CloseEventFilter = tools.CloseEventFilter(self.handle_close, parent=self.widget)
+        self.widget.installEventFilter(self.close_event_filter)
+
     def show_window(self):
         self.widget.show()
 
     def close_window(self):
         self.widget.close()
+
+    def handle_close(self):
+
+        def check_inhibitions():
+            if self.show.current_cue != -1:
+                box: QMessageBox = QMessageBox(parent=self.widget)
+                box.setWindowTitle("Tech Deck 2")
+                box.setText("There is currently an active show. Would you like to stop the show and shut down the app?")
+                box.setIcon(QMessageBox.Icon.Warning)
+                box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+                match box.exec():
+                    case QMessageBox.StandardButton.Yes:
+                        return False
+                    case QMessageBox.StandardButton.No:
+                        return True
+                    case _:
+                        return True
+
+            if self.show.cue_list.unsaved:
+                box: QMessageBox = QMessageBox(parent=self.widget)
+                box.setWindowTitle("Tech Deck 2")
+                box.setText(f"**The show {Path(self.show.file_path).name} has unsaved changes.** Would you like to save them?")
+                box.setTextFormat(Qt.TextFormat.MarkdownText)
+                box.setInformativeText("Your changes will be lost if you don't change them.")
+                box.setIcon(QMessageBox.Icon.Warning)
+                box.setStandardButtons(QMessageBox.StandardButton.Cancel | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Save)
+                match box.exec():
+                    case QMessageBox.StandardButton.Save:
+                        self.action_save()
+                        return False
+                    case QMessageBox.StandardButton.Discard:
+                        return False
+                    case QMessageBox.StandardButton.Cancel:
+                        return True
+                    case _:
+                        return True
+                    
+            return False
+
+        inhibit_close: bool = check_inhibitions()
+        if not inhibit_close:
+            if self._scenery_view:
+                self._scenery_view.close_window()
+        return inhibit_close
 
     def setup_menu(self):
         for name in ["File", "Show", "Cue", "Network", "Window"]:
